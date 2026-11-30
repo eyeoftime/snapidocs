@@ -58,6 +58,9 @@ function loadDetail(family, id) {
 
 const findApi = (index, group, key) => index.apis.find((a) => a.k === key && a.g.includes(group));
 const groupOf = (api) => (api.g.includes(state.group) ? state.group : api.g[0]);
+const isMobile = () => matchMedia('(max-width: 860px)').matches;
+/** Escaped signature with a break opportunity before "(" so long names wrap there rather than mid-word. */
+const sigHtml = (sig) => esc(sig).replace('(', '<wbr>(');
 const badges = (api) => api.g.map((g) => `<span class="badge b-${g}">${SHORT[g]}</span>`).join('') + (api.d ? '<span class="badge b-dep">Deprecated</span>' : '');
 
 // ---------- favourites ----------
@@ -258,14 +261,15 @@ function closeResults() {
 
 function renderReleases() {
   el('release').innerHTML = state.releases
-    .map((r) => `<option value="${esc(r.family)}"${r.family === state.family ? ' selected' : ''}>${esc(r.title)}${r.latest ? ' (latest)' : ''}</option>`)
+    .map((r) => `<option value="${esc(r.family)}"${r.family === state.family ? ' selected' : ''}>${esc(r.title)}${r.latest && !isMobile() ? ' (latest)' : ''}</option>`)
     .join('');
 }
 
 function renderTabs() {
   const c = state.index.counts;
   el('tabs').innerHTML = GROUPS.map(
-    ([id, label]) => `<a href="${hashFor(state.family, id)}" class="${id === state.group ? 'on' : ''}">${label} <small>${c[id] ?? 0}</small></a>`,
+    ([id, label, short]) =>
+      `<a href="${hashFor(state.family, id)}" class="${id === state.group ? 'on' : ''}"><span class="full">${label}</span><span class="short">${short}</span> <small>${c[id] ?? 0}</small></a>`,
   ).join('');
 }
 
@@ -385,6 +389,14 @@ function enhance(root) {
       if (html.includes('<a ')) cell.innerHTML = html;
     }
   }
+  // On phones, 2-3 column tables that end in a Description column are shown as one card per row (see styles.css).
+  for (const table of root.querySelectorAll('.doc table')) {
+    const heads = [...(table.tHead?.rows[0]?.cells || [])].map((c) => c.textContent.trim().toLowerCase());
+    if (heads.length >= 2 && heads.length <= 3 && /description/.test(heads[heads.length - 1])) {
+      table.classList.add('stack', `cols${heads.length}`);
+      for (const td of table.querySelectorAll(':scope > tbody > tr > td')) if (!td.textContent.trim() && !td.querySelector('img')) td.classList.add('empty');
+    }
+  }
   for (const table of root.querySelectorAll('.doc table')) {
     const wrap = document.createElement('div');
     wrap.className = 'table-wrap';
@@ -441,12 +453,12 @@ function renderApi(api, d) {
     <div class="doc">${d.overview}</div>
     ${d.members.length ? `<h2>${noun} <small>(${d.members.length})</small></h2>
     <div class="table-wrap"><table class="mtable"><thead><tr><th>${group === 'rest' ? 'Endpoint' : 'Signature'}</th>${group === 'rest' ? '' : '<th class="ret">Returns</th>'}<th>Summary</th></tr></thead><tbody>${d.members
-      .map((m) => `<tr><td><a href="${hashFor(family, group, api.k, m.anchor)}">${esc(m.sig)}</a></td>${group === 'rest' ? '' : `<td class="ret">${linkTypes(m.ret)}</td>`}<td>${esc(m.summary)}</td></tr>`)
+      .map((m) => `<tr><td><a href="${hashFor(family, group, api.k, m.anchor)}">${sigHtml(m.sig)}</a></td>${group === 'rest' ? '' : `<td class="ret">${linkTypes(m.ret)}</td>`}<td>${esc(m.summary)}</td></tr>`)
       .join('')}</tbody></table></div>` : ''}
     ${d.members
       .map(
         (m) => `<section class="member" id="m-${esc(m.anchor)}">
-        <h3>${kindLabel[m.kind] ? `<span class="kind">${kindLabel[m.kind]}</span>` : ''}${esc(m.sig)}<a class="perma" href="${hashFor(family, group, api.k, m.anchor)}" aria-label="Link to ${esc(m.name)}">#</a></h3>
+        <h3>${kindLabel[m.kind] ? `<span class="kind">${kindLabel[m.kind]}</span>` : ''}${sigHtml(m.sig)}<a class="perma" href="${hashFor(family, group, api.k, m.anchor)}" aria-label="Link to ${esc(m.name)}">#</a></h3>
         ${m.summary ? `<p>${esc(m.summary)}</p>` : ''}
         <div class="doc">${m.html}</div></section>`,
       )
@@ -460,7 +472,9 @@ function scrollToAnchor(anchor) {
   const target = anchor && document.getElementById(`m-${anchor}`);
   if (target) {
     target.classList.add('target');
+    if (isMobile()) setHeaderHidden(true);
     target.scrollIntoView();
+    header.lastY = window.scrollY;
   } else {
     window.scrollTo(0, 0);
   }
@@ -510,7 +524,7 @@ async function route() {
   el('generated').textContent = `Data for this release generated ${index.generated.slice(0, 10)}.`;
   renderTabs();
   renderList({ reveal: true });
-  document.body.classList.remove('menu-open');
+  setMenu(false, false);
 
   if (!key) {
     renderOverview();
@@ -543,6 +557,39 @@ async function switchRelease(family) {
   const index = await loadIndex(family);
   const api = key && (findApi(index, state.group, key) || index.apis.find((a) => a.n === state.index.apis.find((x) => x.k === key && x.g.includes(state.group))?.n && a.g.includes(state.group)));
   location.hash = api ? hashFor(family, state.group, api.k, api.m.some((m) => m.anchor === anchor) ? anchor : null) : hashFor(family, state.group);
+}
+
+// ---------- mobile: drawer and auto-hiding header ----------
+
+/** Opens or closes the sidebar drawer (phones). Focus goes into the drawer and back to the menu button. */
+function setMenu(open, moveFocus = true) {
+  const was = document.body.classList.contains('menu-open');
+  document.body.classList.toggle('menu-open', open);
+  el('menu').setAttribute('aria-expanded', String(open));
+  el('scrim').hidden = !open;
+  if (open) setHeaderHidden(false);
+  if (moveFocus && open !== was) (open ? el('side') : el('menu')).focus({ preventScroll: true });
+}
+
+const header = { lastY: 0, ticking: false };
+
+function setHeaderHidden(hidden) {
+  document.documentElement.classList.toggle('hdr-hidden', hidden);
+}
+
+/** On phones the header slides away while scrolling down and comes back on any scroll up. */
+function onScroll() {
+  if (header.ticking) return;
+  header.ticking = true;
+  requestAnimationFrame(() => {
+    header.ticking = false;
+    const y = window.scrollY;
+    const dy = y - header.lastY;
+    if (!isMobile() || y < 60 || document.body.classList.contains('menu-open') || document.activeElement === el('q')) setHeaderHidden(false);
+    else if (dy > 8) setHeaderHidden(true);
+    else if (dy < -8) setHeaderHidden(false);
+    if (Math.abs(dy) > 8 || y < 60) header.lastY = y;
+  });
 }
 
 // ---------- wiring ----------
@@ -579,7 +626,19 @@ function wire() {
   el('main').addEventListener('click', (e) => { if (e.target.closest('button.star') && state.apiKey) toggleFav(state.group, state.apiKey); });
   window.addEventListener('storage', (e) => { if (e.key === 'favs') { readFavs(); refreshFavUi(); } });
   el('release').addEventListener('change', (e) => switchRelease(e.target.value));
-  el('menu').addEventListener('click', () => document.body.classList.toggle('menu-open'));
+  el('menu').addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+  el('scrim').addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false); });
+  window.addEventListener('scroll', onScroll, { passive: true });
+  q.addEventListener('focus', () => setHeaderHidden(false));
+  const fitPlaceholder = () => (q.placeholder = isMobile() ? 'Search APIs and methods' : 'Search APIs and methods, e.g. GlideRecord.addQuery   ( / )');
+  fitPlaceholder();
+  matchMedia('(max-width: 860px)').addEventListener('change', () => {
+    fitPlaceholder();
+    renderReleases();
+    el('release').value = state.family;
+    if (!isMobile()) { setMenu(false, false); setHeaderHidden(false); }
+  });
   el('theme').addEventListener('click', () => {
     const root = document.documentElement;
     const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;

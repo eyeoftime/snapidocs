@@ -62,6 +62,7 @@ input, select, button { font: inherit; color: inherit; }
 .tabs a:hover { color: var(--fg); text-decoration: none; }
 .tabs a.on { color: var(--accent); border-bottom-color: var(--accent); }
 .tabs small { font-weight: 400; color: var(--muted); }
+.tabs .short { display: none; }
 
 .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: calc(100vh - var(--top-h) - var(--tabs-h)); }
 .side { position: sticky; top: calc(var(--top-h) + var(--tabs-h)); height: calc(100vh - var(--top-h) - var(--tabs-h)); display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--bg2); }
@@ -90,7 +91,7 @@ input, select, button { font: inherit; color: inherit; }
 .notice { background: var(--accent-bg); border-radius: 6px; padding: 8px 12px; font-size: 14px; margin: 10px 0; }
 
 table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
-th, td { text-align: left; vertical-align: top; padding: 7px 10px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border: 1px solid var(--line); overflow-wrap: break-word; }
 th { background: var(--bg2); font-weight: 600; }
 caption { text-align: left; font-weight: 600; padding: 6px 0; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
 .table-wrap { overflow-x: auto; }
@@ -132,18 +133,73 @@ caption { text-align: left; font-weight: 600; padding: 6px 0; color: var(--muted
   #menu { display: block; }
   .brand small, .brand .mark, .release > :not(select) { display: none; }
   .release { font-size: 0; gap: 0; }
-  .release select { font-size: 14px; max-width: 110px; }
+  .release select { font-size: 16px; max-width: 120px; }
   :root { --top-h: 98px; }
   .top { gap: 8px; padding: 8px 16px; flex-wrap: wrap; align-content: center; }
   .search { order: 5; flex: 0 0 100%; max-width: none; }
+  .search input, #filter { font-size: 16px; } /* below 16px iPhone Safari zooms the page on focus */
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .layout { grid-template-columns: minmax(0, 1fr); }
-  .side { position: fixed; left: 0; top: calc(var(--top-h) + var(--tabs-h)); width: min(320px, 86vw); z-index: 25; transform: translateX(-100%); transition: transform .15s; box-shadow: 8px 0 24px rgba(0,0,0,.2); }
-  body.menu-open .side { transform: none; }
   .main { padding: 18px 16px 60px; }
-  .main h1 { font-size: 23px; }
-  .mtable td.ret, .mtable th.ret { display: none; }
+  .main h1 { font-size: 23px; overflow-wrap: break-word; }
   .copy { opacity: 1; }
+
+  /* Header slides away while scrolling down; the tabs follow it up and stay pinned. */
+  .top, .tabs { transition: transform .2s ease; }
+  html.hdr-hidden .top { transform: translateY(-100%); }
+  html.hdr-hidden .tabs { transform: translateY(calc(-1 * var(--top-h))); }
+  html.hdr-hidden { scroll-padding-top: calc(var(--tabs-h) + 12px); }
+
+  /* Tabs: short labels so all four fit. */
+  .tabs { padding: 0 8px; gap: 0; }
+  .tabs a { padding: 0 10px; flex: 1 0 auto; justify-content: center; }
+  .tabs .full { display: none; }
+  .tabs .short { display: inline; }
+
+  /* Sidebar as a drawer with a backdrop. Hidden (not just off-screen) when closed. */
+  .side { position: fixed; left: 0; top: calc(var(--top-h) + var(--tabs-h)); height: auto; bottom: 0; width: min(320px, 86vw); z-index: 25; transform: translateX(-100%); visibility: hidden; transition: transform .18s ease, visibility 0s linear .18s; outline: none; }
+  body.menu-open .side { transform: none; visibility: visible; transition: transform .18s ease; box-shadow: 8px 0 24px rgba(0,0,0,.2); }
+  body.menu-open { overflow: hidden; }
+  .scrim { position: fixed; inset: calc(var(--top-h) + var(--tabs-h)) 0 0 0; z-index: 24; background: rgba(0,0,0,.35); }
+  .list { overscroll-behavior: contain; }
+
+  /* Methods table: one entry per row, signature over summary. */
+  .mtable thead, .mtable td.ret { display: none; }
+  .mtable, .mtable tbody, .mtable tr, .mtable td { display: block; width: auto; }
+  .mtable tr { border-bottom: 1px solid var(--line); padding: 9px 2px; }
+  .mtable td { border: 0; padding: 0; overflow-wrap: break-word; }
+  .mtable td:last-child { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+  .table-wrap:has(> .mtable) { border-top: 1px solid var(--line); }
+  .member h3 { overflow-wrap: break-word; }
+
+  /* Parameter, return, header and status tables: one card per row. */
+  .doc table.stack, .doc table.stack > tbody, .doc table.stack > tbody > tr { display: block; width: auto; }
+  .doc table.stack > thead, .doc table.stack > colgroup { display: none; }
+  .doc table.stack > caption { display: block; }
+  .doc table.stack > tbody > tr { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; background: var(--bg); }
+  .doc table.stack > tbody > tr > td { display: block; border: 0; padding: 0; overflow-wrap: break-word; }
+  .doc table.stack > tbody > tr > td:first-child { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; font-size: 13.5px; }
+  .doc table.stack.cols3 > tbody > tr > td:first-child, .doc table.stack.cols3 > tbody > tr > td:nth-child(2) { display: inline; }
+  .doc table.stack.cols3 > tbody > tr > td:nth-child(2):not(.empty)::before { content: " \00b7  "; color: var(--muted); font-weight: 400; }
+  .doc table.stack.cols3 > tbody > tr > td:nth-child(2) { color: var(--muted); font-size: 13.5px; }
+  .doc table.returns.stack > tbody > tr > td:first-child { color: var(--fg); }
+  .doc table.stack > tbody > tr > td:last-child:not(:first-child) { margin-top: 4px; font-family: inherit; font-weight: 400; font-size: 14px; }
+  .doc table.stack > tbody > tr > td.empty { display: none !important; }
+  /* Other tables scroll sideways instead of crushing their columns. */
+  .doc table:not(.stack) th, .doc table:not(.stack) td { overflow-wrap: break-word; min-width: 7em; }
+}
+
+/* Touch screens: larger tap targets. */
+@media (pointer: coarse) {
+  .list a { padding-top: 9px; padding-bottom: 9px; }
+  .list .tw, .list .unfav { height: 40px; width: 32px; }
+  .list a.mem { padding-top: 8px; padding-bottom: 8px; }
+  .list .gone { padding-top: 9px; padding-bottom: 9px; }
+  button.star { min-width: 36px; min-height: 36px; }
+  .member h3 a.perma { visibility: visible; display: inline-block; min-width: 32px; text-align: center; }
+  .codewrap pre { -webkit-overflow-scrolling: touch; }
+}
+
 }
 
 /* A parameter or return type that links to its own API page */

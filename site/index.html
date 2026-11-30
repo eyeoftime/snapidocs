@@ -14,7 +14,7 @@
 </head>
 <body>
 <header class="top">
-  <button id="menu" class="icon-btn" aria-label="Browse APIs" title="Browse APIs">&#9776;</button>
+  <button id="menu" class="icon-btn" aria-label="Browse APIs" title="Browse APIs" aria-expanded="false" aria-controls="side">&#9776;</button>
   <a class="brand" href="#/" aria-label="SN API Docs home"><span class="mark" aria-hidden="true">{&nbsp;}</span><span class="word"><strong><b>SN</b> API Docs</strong><small>ServiceNow reference &middot; unofficial</small></span></a>
   <div class="search">
     <input id="q" type="search" placeholder="Search APIs and methods, e.g. GlideRecord.addQuery   ( / )" autocomplete="off" spellcheck="false" aria-label="Search APIs and methods">
@@ -27,10 +27,11 @@
 </header>
 <nav id="tabs" class="tabs" aria-label="API sets"></nav>
 <div class="layout">
-  <aside id="side" class="side">
+  <aside id="side" class="side" tabindex="-1" aria-label="API list">
     <input id="filter" type="search" placeholder="Filter APIs and methods" autocomplete="off" spellcheck="false" aria-label="Filter APIs and methods">
     <div id="list" class="list"></div>
   </aside>
+  <div id="scrim" class="scrim" hidden></div>
   <main id="main" class="main" tabindex="-1"></main>
 </div>
 <footer class="foot">
