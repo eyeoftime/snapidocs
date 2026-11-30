@@ -4,7 +4,7 @@ name: Refresh API data
 
 on:
   schedule:
-    - cron: '0 5 * * 1' # Mondays 05:00 UTC
+    - cron: '37 4 * * 1' # Mondays 04:37 UTC (off the hour: GitHub delays or drops more runs at :00)
   workflow_dispatch:
   push:
     branches: [main]

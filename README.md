@@ -52,7 +52,7 @@ Not included: the native Android/iOS Mobile SDK reference (not JavaScript).
 
 ## Weekly refresh
 
-- **GitHub Pages**: `.github/workflows/refresh.yml` refreshes every Monday (and on demand), commits changed
+- **GitHub Pages**: `.github/workflows/refresh.yml` refreshes every Monday at 04:37 UTC (and on demand; GitHub may start scheduled runs late), commits changed
   data and deploys `site/`. Push the project to GitHub and set Pages' source to "GitHub Actions". `site/CNAME` already points Pages at the
   `snapidocs.com` custom domain (DNS still has to be pointed at GitHub).
 - **Anywhere else**: run `npm run refresh && npm run check` on a schedule (cron, launchd, CI) and upload `site/`
